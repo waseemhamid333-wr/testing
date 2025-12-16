@@ -1,0 +1,753 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Wood Peckers — Payroll Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#f4f7fb; --card:#ffffff; --muted:#6b7280; --accent:#1557d6; --accent2:#8b2fb3;
+    --success:#16a34a; --danger:#ea4335; --sidebar:#0f1724; --text:#0f172a;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;background:var(--bg);color:var(--text)}
+  /* layout */
+  .app{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+  @media (max-width:980px){ .app{grid-template-columns:1fr} }
+  .sidebar{background:var(--sidebar);color:#fff;padding:18px;display:flex;flex-direction:column;gap:14px}
+  .brand{display:flex;gap:12px;align-items:center}
+  .mark{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800}
+  .menu{margin-top:8px;display:flex;flex-direction:column;gap:8px}
+  .menu button{background:transparent;border:0;color:#cfe1ff;padding:8px;border-radius:8px;text-align:left;cursor:pointer}
+  .menu button:hover{background:rgba(255,255,255,0.03)}
+  .main{padding:18px}
+  header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+  .controls{display:flex;gap:8px;align-items:center}
+  button.control{padding:8px 12px;border-radius:8px;border:0;cursor:pointer;font-weight:700}
+  .btn-primary{background:var(--accent);color:#fff}
+  .btn-ghost{background:transparent;border:1px solid rgba(15,23,42,0.06)}
+  .grid{display:grid;grid-template-columns:1fr 400px;gap:18px}
+  @media (max-width:980px){ .grid{grid-template-columns:1fr} }
+  .card{background:var(--card);padding:16px;border-radius:12px;box-shadow:0 8px 20px rgba(15,23,42,0.06)}
+  h2{margin:0;color:var(--accent)}
+  label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+  input,select{width:100%;padding:10px;border-radius:8px;border:1px solid #e6eefc;font-size:14px}
+  .row{display:flex;gap:8px}
+  .row > *{flex:1}
+
+  /* table */
+  .table-wrap{overflow:auto;border-radius:8px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:10px;text-align:center;border-bottom:1px solid #f1f5f9}
+  th{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#fff;position:sticky;top:0}
+  .photo{width:44px;height:44px;border-radius:8px;object-fit:cover;border:2px solid rgba(15,23,42,0.05)}
+
+  /* status */
+  .status{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
+  .pill{background:#fff;padding:10px;border-radius:10px;box-shadow:0 6px 18px rgba(15,23,42,0.04)}
+
+  /* modals */
+  .modal{position:fixed;inset:0;background:rgba(2,6,23,0.45);display:none;align-items:center;justify-content:center;z-index:999}
+  .modal .box{background:var(--card);width:100%;max-width:620px;border-radius:12px;padding:16px}
+  .muted{color:var(--muted);font-size:13px}
+
+  /* small */
+  @media (max-width:600px){
+    th,td{padding:8px;font-size:12px}
+    header{flex-direction:column;align-items:flex-start;gap:10px}
+  }
+
+  /* dark mode */
+  .dark{--bg:#081124;--card:#0f1724;--muted:#9aa7bf;--text:#e6eefc}
+  .dark th{background:#0f3b6b}
+  .dark .sidebar{background:#061022}
+  .dark input, .dark select{background:#081224;color:#cfdff7;border:1px solid #162a3f}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="mark">WP</div>
+      <div>
+        <div style="font-weight:800">Wood Peckers</div>
+        <div style="font-size:13px;opacity:0.9">Payroll Dashboard</div>
+      </div>
+    </div>
+
+    <div class="menu">
+      <button onclick="scrollToSection('employees')">Employees</button>
+      <button onclick="scrollToSection('records')">Monthly Records</button>
+      <button onclick="scrollToSection('reports')">Reports</button>
+    </div>
+
+    <div style="margin-top:auto;font-size:13px;opacity:0.9">
+      <div style="margin-bottom:8px">Quick Actions</div>
+      <button onclick="downloadMonthPDFs()" style="width:100%;padding:10px;border-radius:8px;background:#2b6be6;color:#fff;border:0">Download Selected Month PDF</button>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <header>
+      <div>
+        <h2>Payroll Dashboard</h2>
+        <div class="muted">Professional payroll system — 26 day rule, OT and allowances</div>
+      </div>
+      <div class="controls">
+        <label for="bulkMonth" style="font-size:13px;color:var(--muted);margin-right:6px">Select month:</label>
+        <input id="bulkMonth" type="month" style="padding:8px;border-radius:8px;border:1px solid #e6eefc">
+        <button class="control btn-primary" onclick="downloadMonthPDFs()">Download Month PDF</button>
+        <button class="control btn-ghost" onclick="downloadAllCSV()">Export CSV</button>
+        <button id="themeBtn" class="control btn-ghost" onclick="toggleTheme()">Dark</button>
+      </div>
+    </header>
+
+    <div class="grid">
+
+      <!-- LEFT - forms -->
+      <div>
+        <div class="card" id="employees">
+          <h3>Add Employee</h3>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div>
+              <label>Name</label>
+              <input id="empName" placeholder="e.g., Ali Khan">
+            </div>
+            <div>
+              <label>ID</label>
+              <input id="empID" placeholder="e.g., E001">
+            </div>
+            <div>
+              <label>Phone</label>
+              <input id="empPhone" placeholder="+91...">
+            </div>
+            <div>
+              <label>Default Bonus (optional)</label>
+              <input id="empBonus" type="number" placeholder="0">
+            </div>
+            <div>
+              <label>Monthly Salary</label>
+              <input id="empSalary" type="number" placeholder="e.g., 38000">
+            </div>
+            <div>
+              <label>Monthly Savings</label>
+              <input id="empSavings" type="number" placeholder="e.g., 2000">
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:10px;align-items:center">
+            <input id="empPhoto" type="file" accept="image/*" style="flex:1">
+            <button class="btn-primary" onclick="addEmployee()">Add Employee</button>
+          </div>
+          <div class="muted" style="margin-top:8px">Photos will be embedded in PDFs and shown in lists.</div>
+        </div>
+
+        <div class="card" style="margin-top:14px" id="records">
+          <h3>Add Monthly Record</h3>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div>
+              <label>Employee</label>
+              <select id="employeeSelect"><option value="">— choose —</option></select>
+            </div>
+            <div>
+              <label>Month</label>
+              <input id="recordMonth" type="month">
+            </div>
+
+            <div>
+              <label>Days Worked (manual)</label>
+              <input id="daysWorked" type="number" placeholder="e.g., 25">
+            </div>
+            <div>
+              <label>OT Hours</label>
+              <input id="otHours" type="number" placeholder="e.g., 5">
+            </div>
+
+            <div>
+              <label>Sunday Pay (₹)</label>
+              <input id="sundayPay" type="number" value="0">
+            </div>
+            <div>
+              <label>Bonus (₹)</label>
+              <input id="bonus" type="number" value="0">
+            </div>
+
+            <div>
+              <label>Rent (₹)</label>
+              <input id="rent" type="number" value="0">
+            </div>
+            <div>
+              <label>Fuel (₹)</label>
+              <input id="fuel" type="number" value="0">
+            </div>
+
+            <div>
+              <label>Advance (₹)</label>
+              <input id="advance" type="number" value="0">
+            </div>
+            <div style="align-self:end">
+              <button class="btn-primary" onclick="addMonthlyRecord()">Add Record</button>
+              <button class="btn-ghost" onclick="clearRecordForm()">Clear</button>
+            </div>
+          </div>
+
+          <p class="muted" style="margin-top:10px">
+            Calculation summary:
+            <br>dailyRate = monthlySalary / 26
+            <br>earned = daysWorked × dailyRate (if daysWorked = 0 → full month)
+            <br>otHourly = dailyRate / 8, otPay = otHours × otHourly
+            <br>total = earned + otPay + bonus + sundayPay + rent + fuel − savings − advance
+          </p>
+        </div>
+      </div>
+
+      <!-- RIGHT - list + reports -->
+      <div>
+        <div class="card">
+          <h3>Employees</h3>
+          <div class="table-wrap" style="max-height:260px;overflow:auto">
+            <table id="employeeTable">
+              <thead><tr><th>ID</th><th>Name</th><th>Salary</th><th>Savings</th><th>Photo</th><th>Delete</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:14px" id="reports">
+          <h3>Monthly Records</h3>
+          <div class="table-wrap" style="max-height:420px;overflow:auto">
+            <table id="recordsTable">
+              <thead><tr>
+                <th>Photo</th><th>ID</th><th>Name</th><th>Month</th><th>Earned</th><th>Savings</th><th>OT Hrs</th><th>OT Pay</th>
+                <th>Bonus</th><th>Sunday</th><th>Rent</th><th>Fuel</th><th>Advance</th><th>Total</th><th>Paid</th><th>Balance</th><th>Progress</th><th>Actions</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="status">
+      <div class="pill"><strong>Total employees:</strong> <span id="statEmp">0</span></div>
+      <div class="pill"><strong>Total OT hours:</strong> <span id="statOT">0</span></div>
+      <div class="pill"><strong>Total Paid:</strong> <span id="statPaid">₹0</span></div>
+      <div class="pill"><strong>Total Balance:</strong> <span id="statBalance">₹0</span></div>
+    </div>
+  </main>
+</div>
+
+<!-- PAY MODAL -->
+<div id="payModal" class="modal"><div class="box">
+  <h3>Pay Salary</h3>
+  <div id="payInfo" class="muted" style="margin-bottom:8px"></div>
+  <input id="payAmount" type="number" placeholder="Amount to pay (₹)">
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+    <button class="btn-ghost" onclick="closeModal('payModal')">Cancel</button>
+    <button class="btn-primary" onclick="confirmPay()">Confirm</button>
+  </div>
+</div></div>
+
+<!-- MODIFY MODAL -->
+<div id="modifyModal" class="modal"><div class="box">
+  <h3>Modify Record</h3>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <input id="m_daysWorked" placeholder="Days worked">
+    <input id="m_otHours" placeholder="OT hours">
+    <input id="m_bonus" placeholder="Bonus (₹)">
+    <input id="m_sundayPay" placeholder="Sunday pay (₹)">
+    <input id="m_rent" placeholder="Rent (₹)">
+    <input id="m_fuel" placeholder="Fuel (₹)">
+    <input id="m_advance" placeholder="Advance (₹)">
+  </div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">
+    <button class="btn-ghost" onclick="closeModal('modifyModal')">Cancel</button>
+    <button class="btn-primary" onclick="confirmModify()">Save</button>
+  </div>
+</div></div>
+
+<script>
+/* ===============================
+   Payroll Dashboard - Single File
+   =============================== */
+
+/* ---------- state & persistence ---------- */
+let employees = JSON.parse(localStorage.getItem('wp_dashboard_employees') || '[]');
+let currentPay = null;    // {ei,ri}
+let currentModify = null; // {ei,ri}
+
+/* ---------- helpers ---------- */
+function save() {
+  localStorage.setItem('wp_dashboard_employees', JSON.stringify(employees));
+  renderAll();
+}
+function formatINR(n){ return "₹"+Number(n || 0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function el(id){ return document.getElementById(id); }
+function showModal(id){ el(id).style.display = 'flex'; }
+function closeModal(id){ el(id).style.display = 'none'; }
+window.addEventListener('click', e => { if(e.target.classList && e.target.classList.contains('modal')) e.target.style.display='none'; });
+
+/* ---------- UI helpers ---------- */
+function scrollToSection(id){
+  const node = document.getElementById(id);
+  if(node) node.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+/* ---------- Employee operations ---------- */
+function addEmployee(){
+  const name = el('empName').value.trim();
+  const id   = el('empID').value.trim();
+  const phone= el('empPhone').value.trim();
+  const salary = Number(el('empSalary').value);
+  const savings= Number(el('empSavings').value);
+  const defaultBonus = Number(el('empBonus').value) || 0;
+  if(!name || !id || !salary || isNaN(savings)){ return alert('Please fill Name, ID, Salary and Savings correctly.'); }
+  if(employees.some(e=>e.id===id)){ return alert('Employee ID already exists'); }
+
+  const photoInput = el('empPhoto');
+  if(photoInput && photoInput.files && photoInput.files[0]){
+    const fr = new FileReader();
+    fr.onload = ev => {
+      employees.push({ id, name, phone, monthlySalary:salary, monthlySavings:savings, defaultBonus, photo:ev.target.result, records:[] });
+      clearEmployeeForm(); save();
+    };
+    fr.readAsDataURL(photoInput.files[0]);
+  } else {
+    employees.push({ id, name, phone, monthlySalary:salary, monthlySavings:savings, defaultBonus, photo:'', records:[] });
+    clearEmployeeForm(); save();
+  }
+}
+function clearEmployeeForm(){
+  ['empName','empID','empPhone','empSalary','empSavings','empBonus','empPhoto'].forEach(id=>{ const n=el(id); if(n) n.value=''; });
+}
+
+/* ---------- Add monthly record ---------- */
+function addMonthlyRecord(){
+  const ei = el('employeeSelect').value;
+  if(ei === '') return alert('Select an employee');
+  const month = el('recordMonth').value;
+  if(!month) return alert('Select month');
+
+  const daysWorked = Number(el('daysWorked').value) || 0;
+  const otHours = Number(el('otHours').value) || 0;
+  const sundayPay = Number(el('sundayPay').value) || 0;
+  const bonus = Number(el('bonus').value) || 0;
+  const rent = Number(el('rent').value) || 0;
+  const fuel = Number(el('fuel').value) || 0;
+  const advance = Number(el('advance').value) || 0;
+
+  const emp = employees[ei];
+  const dailyRate = emp.monthlySalary / 26;
+  const earned = (daysWorked > 0) ? (daysWorked * dailyRate) : emp.monthlySalary;
+  const otHourly = dailyRate / 8;
+  const otPay = otHours * otHourly;
+  const total = earned + otPay + bonus + sundayPay + rent + fuel - emp.monthlySavings - advance;
+
+  emp.records.push({
+    month,
+    daysWorked,
+    earned,
+    monthlySavings: emp.monthlySavings,
+    otHours,
+    otHourly,
+    otPay,
+    sundayPay,
+    bonus,
+    rent,
+    fuel,
+    advance,
+    totalPayable: total,
+    paid: 0,
+    balance: total
+  });
+
+  ['recordMonth','daysWorked','otHours','sundayPay','bonus','rent','fuel','advance'].forEach(id=>{ const n=el(id); if(n) n.value='';});
+  save();
+}
+
+/* ---------- render UI ---------- */
+function renderAll(){
+  // employee select + employee table + records table
+  const select = el('employeeSelect');
+  const empTbody = document.querySelector('#employeeTable tbody');
+  const recTbody = document.querySelector('#recordsTable tbody');
+
+  select.innerHTML = '<option value="">— choose —</option>';
+  empTbody.innerHTML = '';
+  recTbody.innerHTML = '';
+
+  let totalOT = 0, totalPaid = 0, totalBalance = 0;
+
+  employees.forEach((emp, ei) => {
+    select.innerHTML += `<option value="${ei}">${emp.name} (${emp.id})</option>`;
+    empTbody.innerHTML += `<tr>
+      <td>${emp.id}</td>
+      <td style="text-align:left">${emp.name}</td>
+      <td>${formatINR(emp.monthlySalary)}</td>
+      <td>${formatINR(emp.monthlySavings)}</td>
+      <td>${emp.photo?`<img src="${emp.photo}" class="photo">`:'-'}</td>
+      <td><button class="btn-danger" onclick="deleteEmployee(${ei})">Delete</button></td>
+    </tr>`;
+
+    emp.records.forEach((rec, ri) => {
+      totalOT += Number(rec.otHours || 0);
+      totalPaid += Number(rec.paid || 0);
+      totalBalance += Number(rec.balance || 0);
+      const progress = rec.totalPayable ? Math.round((rec.paid / rec.totalPayable) * 100) : 0;
+      recTbody.innerHTML += `<tr>
+        <td>${emp.photo?`<img src="${emp.photo}" class="photo">`:'-'}</td>
+        <td>${emp.id}</td>
+        <td style="text-align:left">${emp.name}</td>
+        <td>${rec.month}</td>
+        <td>${formatINR(rec.earned)}</td>
+        <td>${formatINR(rec.monthlySavings)}</td>
+        <td>${rec.otHours}</td>
+        <td>${formatINR(rec.otPay)}</td>
+        <td>${formatINR(rec.bonus)}</td>
+        <td>${formatINR(rec.sundayPay)}</td>
+        <td>${formatINR(rec.rent)}</td>
+        <td>${formatINR(rec.fuel)}</td>
+        <td>${formatINR(rec.advance)}</td>
+        <td>${formatINR(rec.totalPayable)}</td>
+        <td>${formatINR(rec.paid)}</td>
+        <td>${formatINR(rec.balance)}</td>
+        <td style="min-width:100px"><div style="height:12px;background:#eef2ff;border-radius:8px;overflow:hidden"><i style="display:block;height:100%;background:var(--success);width:${progress}%;text-align:right;color:#fff;padding-right:6px">${progress>6?progress+'%':''}</i></div></td>
+        <td style="white-space:nowrap">
+          <button class="btn-primary" onclick="openPay(${ei},${ri})">Pay</button>
+          <button class="btn-ghost" onclick="openModify(${ei},${ri})">Modify</button>
+          <button class="btn-danger" onclick="deleteRecord(${ei},${ri})">Delete</button>
+          <button class="btn-ghost" onclick="downloadRecordPDF(${ei},${ri})">PDF</button>
+        </td>
+      </tr>`;
+    });
+  });
+
+  el('statEmp').innerText = employees.length;
+  el('statOT').innerText = totalOT;
+  el('statPaid').innerText = formatINR(totalPaid);
+  el('statBalance').innerText = formatINR(totalBalance);
+}
+
+/* ---------- delete ---------- */
+function deleteEmployee(i){
+  if(!confirm('Delete employee and all their records?')) return;
+  employees.splice(i,1);
+  save();
+}
+function deleteRecord(ei,ri){
+  if(!confirm('Delete this monthly record?')) return;
+  employees[ei].records.splice(ri,1);
+  save();
+}
+
+/* ---------- Pay flow ---------- */
+function openPay(ei,ri){
+  currentPay = {ei,ri};
+  const rec = employees[ei].records[ri];
+  el('payInfo').innerText = `Total: ${formatINR(rec.totalPayable)} — Paid: ${formatINR(rec.paid)} — Balance: ${formatINR(rec.balance)}`;
+  el('payAmount').value = '';
+  showModal('payModal');
+}
+function confirmPay(){
+  const amt = Number(el('payAmount').value);
+  if(isNaN(amt) || amt <= 0) return alert('Enter valid amount');
+  const {ei,ri} = currentPay;
+  const rec = employees[ei].records[ri];
+  rec.paid = Number(rec.paid || 0) + amt;
+  rec.balance = rec.totalPayable - rec.paid;
+  if(rec.balance < 0){ rec.paid = rec.totalPayable; rec.balance = 0; }
+  closeModal('payModal');
+  save();
+}
+
+/* ---------- Modify flow ---------- */
+function openModify(ei,ri){
+  currentModify = {ei,ri};
+  const rec = employees[ei].records[ri];
+  el('m_daysWorked').value = rec.daysWorked || '';
+  el('m_otHours').value = rec.otHours || '';
+  el('m_bonus').value = rec.bonus || '';
+  el('m_sundayPay').value = rec.sundayPay || '';
+  el('m_rent').value = rec.rent || '';
+  el('m_fuel').value = rec.fuel || '';
+  el('m_advance').value = rec.advance || '';
+  showModal('modifyModal');
+}
+function confirmModify(){
+  const {ei,ri} = currentModify;
+  const emp = employees[ei];
+  const rec = emp.records[ri];
+
+  const daysWorked = Number(el('m_daysWorked').value) || 0;
+  const otHours = Number(el('m_otHours').value) || 0;
+  const bonus = Number(el('m_bonus').value) || 0;
+  const sundayPay = Number(el('m_sundayPay').value) || 0;
+  const rent = Number(el('m_rent').value) || 0;
+  const fuel = Number(el('m_fuel').value) || 0;
+  const advance = Number(el('m_advance').value) || 0;
+
+  const dailyRate = emp.monthlySalary / 26;
+  const earned = (daysWorked > 0) ? daysWorked * dailyRate : emp.monthlySalary;
+  const otHourly = dailyRate / 8;
+  const otPay = otHours * otHourly;
+  const total = earned + otPay + bonus + sundayPay + rent + fuel - emp.monthlySavings - advance;
+
+  // update
+  rec.daysWorked = daysWorked;
+  rec.earned = earned;
+  rec.otHours = otHours;
+  rec.otHourly = otHourly;
+  rec.otPay = otPay;
+  rec.bonus = bonus;
+  rec.sundayPay = sundayPay;
+  rec.rent = rent;
+  rec.fuel = fuel;
+  rec.advance = advance;
+  rec.totalPayable = total;
+  rec.balance = total - rec.paid;
+  if(rec.balance < 0){ rec.paid = rec.totalPayable; rec.balance = 0; }
+
+  closeModal('modifyModal');
+  save();
+}
+
+/* ---------- PDF / CSV ---------- */
+/* Individual slip PDF */
+function downloadRecordPDF(ei,ri){
+  const { jsPDF } = window.jspdf;
+  const emp = employees[ei];
+  const rec = emp.records[ri];
+  const doc = new jsPDF({unit:'pt',format:'a4'});
+  const w = doc.internal.pageSize.getWidth();
+  const pad = 36;
+  let y = pad;
+
+  // header
+  doc.setFillColor(60,102,214);
+  doc.rect(0,0,w,64,'F');
+  doc.setFillColor(156,39,176);
+  doc.rect(0,64,w,12,'F');
+  doc.setTextColor(255,255,255);
+  doc.setFontSize(18); doc.setFont("helvetica","bold");
+  doc.text("Wood Peckers Modula", pad, 40);
+  doc.setFontSize(10); doc.setFont("helvetica","normal");
+  doc.text(`Salary Slip — ${rec.month}`, w - pad - 140, 40);
+
+  y = 110;
+  doc.setTextColor(22,22,22);
+  doc.setFontSize(11);
+  doc.setFont("helvetica","bold"); doc.text("Employee:", pad, y);
+  doc.setFont("helvetica","normal"); doc.text(emp.name || '-', pad+84, y);
+  doc.setFont("helvetica","bold"); doc.text("Employee ID:", w/2, y);
+  doc.setFont("helvetica","normal"); doc.text(emp.id || '-', w/2 + 70, y);
+  y += 18;
+  doc.setFont("helvetica","bold"); doc.text("Phone:", pad, y);
+  doc.setFont("helvetica","normal"); doc.text(emp.phone || '-', pad+40, y);
+
+  if(emp.photo){
+    try{ doc.addImage(emp.photo, 'JPEG', w - pad - 100, 90, 72, 72); }catch(e){}
+  }
+
+  // breakdown
+  y += 22;
+  const leftX = pad;
+  const rightX = w - pad - 160;
+  doc.setDrawColor(200,200,200);
+  doc.rect(pad-6, y-8, w - pad*2 + 12, 220, 'S');
+  y += 10;
+  const rows = [
+    ["Monthly Salary (base)", `₹ ${Number(rec.salaryBase || emp.monthlySalary).toFixed(2)}`],
+    ["Days Worked", `${rec.daysWorked || 0}`],
+    ["Earned Salary", `₹ ${Number(rec.earned || 0).toFixed(2)}`],
+    ["OT Hours", `${rec.otHours || 0}`],
+    ["OT Pay", `₹ ${Number(rec.otPay || 0).toFixed(2)}`],
+    ["Sunday Pay", `₹ ${Number(rec.sundayPay || 0).toFixed(2)}`],
+    ["Rent", `₹ ${Number(rec.rent || 0).toFixed(2)}`],
+    ["Fuel", `₹ ${Number(rec.fuel || 0).toFixed(2)}`],
+    ["Bonus", `₹ ${Number((rec.bonus||0) + (emp.defaultBonus||0)).toFixed(2)}`],
+    ["Advance", `- ₹ ${Number(rec.advance || 0).toFixed(2)}`],
+    ["Savings (deduct)", `- ₹ ${Number(emp.monthlySavings || 0).toFixed(2)}`]
+  ];
+  let ry = y;
+  doc.setFontSize(10);
+  rows.forEach(r => { doc.setFont("helvetica","normal"); doc.text(r[0], leftX, ry); doc.text(r[1], rightX, ry); ry += 16; });
+
+  // total
+  ry += 6;
+  doc.setFillColor(245,245,245);
+  doc.rect(leftX-4, ry-10, w - pad*2 + 8, 34, 'F');
+  doc.setFont("helvetica","bold"); doc.setFontSize(12);
+  doc.text("Total Payable", leftX, ry+14);
+  doc.text(`₹ ${Number(rec.totalPayable || 0).toFixed(2)}`, rightX, ry+14);
+  ry += 46;
+  doc.setFontSize(10); doc.setFont("helvetica","normal");
+  doc.text("Paid:", leftX, ry); doc.text(`₹ ${Number(rec.paid || 0).toFixed(2)}`, rightX, ry);
+  ry += 16; doc.setFont("helvetica","bold"); doc.text("Balance:", leftX, ry); doc.text(`₹ ${Number(rec.balance || 0).toFixed(2)}`, rightX, ry);
+
+  // save
+  const filename = `${emp.name || emp.id}_${rec.month}_slip.pdf`.replace(/\s+/g,'_');
+  doc.save(filename);
+}
+
+/* ---------- Bulk PDF for selected month (combined file) ---------- */
+function randomCode(len = 6){
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  let out = '';
+  for(let i=0;i<len;i++) out += chars[Math.floor(Math.random()*chars.length)];
+  return out;
+}
+function formatYyyymm(m){ return m ? m.replace('-','') : ''; }
+
+function downloadMonthPDFs(){
+  const month = el('bulkMonth').value;
+  if(!month) return alert('Select a month first.');
+  // find matches
+  const matches = [];
+  employees.forEach(emp => {
+    (emp.records || []).forEach(rec => {
+      if(rec.month === month) matches.push({emp, rec});
+    });
+  });
+  if(matches.length === 0) return alert('No records found for ' + month);
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({unit:'pt',format:'a4'});
+  const w = doc.internal.pageSize.getWidth();
+  const pad = 36;
+  let first = true;
+
+  for(let i=0;i<matches.length;i++){
+    const {emp, rec} = matches[i];
+    if(!first) doc.addPage(); first = false;
+
+    // unique code
+    const ym = formatYyyymm(month);
+    const unique = `WP-${ym}-${emp.id}-${randomCode(6)}`;
+
+    // header
+    doc.setFillColor(60,102,214); doc.rect(0,0,w,64,'F');
+    doc.setFillColor(156,39,176); doc.rect(0,64,w,12,'F');
+    doc.setTextColor(255,255,255); doc.setFontSize(18); doc.setFont("helvetica","bold");
+    doc.text("Wood Peckers Modula", pad, 40);
+    doc.setFontSize(10); doc.setFont("helvetica","normal");
+    doc.text(`Salary Slip — ${month}`, w - pad - 140, 40);
+    doc.text(`Generated: ${new Date().toLocaleDateString('en-GB')}`, w - pad - 140, 54);
+
+    let y = 110;
+    doc.setTextColor(22,22,22); doc.setFontSize(11);
+    doc.setFont("helvetica","bold"); doc.text("Employee Name:", pad, y);
+    doc.setFont("helvetica","normal"); doc.text(emp.name || '-', pad + 110, y);
+    doc.setFont("helvetica","bold"); doc.text("Employee ID:", w/2, y);
+    doc.setFont("helvetica","normal"); doc.text(emp.id || '-', w/2 + 70, y);
+    y += 18;
+    doc.setFont("helvetica","bold"); doc.text("Phone:", pad, y);
+    doc.setFont("helvetica","normal"); doc.text(emp.phone || '-', pad + 40, y);
+    doc.setFont("helvetica","bold"); doc.text("Unique Code:", w/2, y);
+    doc.setFont("helvetica","normal"); doc.text(unique, w/2 + 70, y);
+    y += 22;
+
+    if(emp.photo){
+      try{ doc.addImage(emp.photo, 'JPEG', w - pad - 90, 90, 72, 72); }catch(e){}
+    }
+
+    // breakdown
+    const leftX = pad; const rightX = w - pad - 160;
+    doc.setDrawColor(200,200,200); doc.rect(pad-6, y-8, w - pad*2 + 12, 220, 'S');
+    y += 10;
+    const rows = [
+      ["Monthly Salary (base)", `₹ ${Number(rec.salaryBase || emp.monthlySalary).toFixed(2)}`],
+      ["Days Worked", `${rec.daysWorked || 0}`],
+      ["Earned Salary", `₹ ${Number(rec.earned || 0).toFixed(2)}`],
+      ["OT Hours", `${rec.otHours || 0}`],
+      ["OT Pay", `₹ ${Number(rec.otPay || 0).toFixed(2)}`],
+      ["Sunday Pay", `₹ ${Number(rec.sundayPay || 0).toFixed(2)}`],
+      ["Rent", `₹ ${Number(rec.rent || 0).toFixed(2)}`],
+      ["Fuel", `₹ ${Number(rec.fuel || 0).toFixed(2)}`],
+      ["Bonus", `₹ ${Number((rec.bonus||0) + (emp.defaultBonus||0)).toFixed(2)}`],
+      ["Advance", `- ₹ ${Number(rec.advance || 0).toFixed(2)}`],
+      ["Savings (deduct)", `- ₹ ${Number(emp.monthlySavings || 0).toFixed(2)}`]
+    ];
+    let ry = y;
+    rows.forEach(r => { doc.setFont("helvetica","normal"); doc.text(r[0], leftX, ry); doc.text(r[1], rightX, ry); ry += 16; });
+
+    // total highlight
+    ry += 6;
+    doc.setFillColor(245,245,245); doc.rect(leftX-4, ry-10, w - pad*2 + 8, 34, 'F');
+    doc.setFont("helvetica","bold"); doc.setFontSize(12);
+    const totalVal = Number(rec.totalPayable || 0);
+    doc.text("Total Payable", leftX, ry+14); doc.text(`₹ ${totalVal.toFixed(2)}`, rightX, ry+14);
+    ry += 44;
+    doc.setFontSize(10);
+    doc.text("Paid:", leftX, ry); doc.text(`₹ ${Number(rec.paid || 0).toFixed(2)}`, rightX, ry);
+    ry += 16; doc.setFont("helvetica","bold"); doc.text("Balance:", leftX, ry); doc.text(`₹ ${Number(rec.balance || 0).toFixed(2)}`, rightX, ry);
+
+    // put unique code down as well (small)
+    doc.setFontSize(8); doc.setFont("helvetica","normal");
+    doc.text(`Slip code: ${unique}`, leftX, ry+30);
+  }
+
+  const ym = formatYyyymm(month);
+  const filename = `Payroll_${ym}_${new Date().toISOString().slice(0,10)}.pdf`;
+  doc.save(filename);
+  alert(`Downloaded ${matches.length} slips as ${filename}`);
+}
+
+/* ---------- CSV export ---------- */
+function downloadAllCSV(){
+  const header = ['SlipCode','ID','Name','Month','Earned','Savings','OTHours','OTPay','Bonus','Sunday','Rent','Fuel','Advance','TotalPayable','Paid','Balance'];
+  const rows = [header.join(',')];
+  employees.forEach(emp=>{
+    emp.records.forEach(rec=>{
+      const slipCode = `WP-${(rec.month||'').replace('-','')}-${emp.id}-${randomCode(6)}`;
+      rows.push([
+        `"${slipCode}"`,
+        emp.id,
+        `"${emp.name}"`,
+        rec.month,
+        rec.earned.toFixed(2),
+        emp.monthlySavings.toFixed(2),
+        rec.otHours,
+        rec.otPay.toFixed(2),
+        rec.bonus.toFixed(2),
+        rec.sundayPay.toFixed(2),
+        rec.rent.toFixed(2),
+        rec.fuel.toFixed(2),
+        rec.advance.toFixed(2),
+        rec.totalPayable.toFixed(2),
+        rec.paid.toFixed(2),
+        rec.balance.toFixed(2)
+      ].join(','));
+    });
+  });
+  const blob = new Blob([rows.join('\n')], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = `payroll_all_${new Date().toISOString().slice(0,10)}.csv`; a.click(); URL.revokeObjectURL(url);
+}
+
+/* ---------- helpers & init ---------- */
+function clearRecordForm(){ ['recordMonth','daysWorked','otHours','sundayPay','bonus','rent','fuel','advance'].forEach(id=>{ const n=el(id); if(n) n.value=''; }) }
+function toggleTheme(){ document.documentElement.classList.toggle('dark'); el('themeBtn').innerText = document.documentElement.classList.contains('dark') ? 'Light' : 'Dark'; }
+document.addEventListener('DOMContentLoaded', ()=>{ renderAll(); el('themeBtn').innerText = document.documentElement.classList.contains('dark') ? 'Light' : 'Dark'; });
+
+/* Expose functions (so buttons inline can call) */
+window.addEmployee = addEmployee;
+window.addMonthlyRecord = addMonthlyRecord;
+window.clearRecordForm = clearRecordForm;
+window.deleteEmployee = deleteEmployee;
+window.deleteRecord = deleteRecord;
+window.openPay = openPay;
+window.openModify = openModify;
+window.confirmPay = confirmPay;
+window.confirmModify = confirmModify;
+window.downloadRecordPDF = downloadRecordPDF;
+window.downloadMonthPDFs = downloadMonthPDFs;
+window.downloadAllCSV = downloadAllCSV;
+window.toggleTheme = toggleTheme;
+</script>
+</body>
+</html>
